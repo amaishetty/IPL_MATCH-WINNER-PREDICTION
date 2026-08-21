@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>About — IPL Winner Predictor</title>
+  <meta name="description" content="About the Advanced IPL Winner Prediction System — squad-based ML with player statistics."/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-brand">🏏 IPL Predictor</div>
+  <div class="nav-links">
+    <a href="/">Predict</a>
+    <a href="/about" class="active">About</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>About This Project</h1>
+</div>
+
+<div class="container">
+
+  <div class="about-grid">
+
+    <div class="about-card animate-in">
+      <div class="icon">🧠</div>
+      <h3>Machine Learning</h3>
+      <p>Trains Random Forest, XGBoost, LightGBM and Gradient Boosting models. Picks the best by cross-validated accuracy on 1193 IPL matches (2008–2026).</p>
+    </div>
+
+    <div class="about-card animate-in animate-delay-1">
+      <div class="icon">👥</div>
+      <h3>Squad Analysis</h3>
+      <p>Selects 12 players per team by role — Openers, Top/Middle Order, All Rounders, Wicket Keeper, Fast Bowlers, and Spinners — from real MySQL data.</p>
+    </div>
+
+    <div class="about-card animate-in animate-delay-2">
+      <div class="icon">📊</div>
+      <h3>Player Statistics</h3>
+      <p>Each player's batting rating (runs, average, strike rate), bowling rating (wickets/match, economy), and fielding rating (experience) feed the model.</p>
+    </div>
+
+    <div class="about-card animate-in animate-delay-3">
+      <div class="icon">🏆</div>
+      <h3>Full Predictions</h3>
+      <p>Outputs Winner + win probability, Player of the Match, Predicted Highest Run Scorer, and Predicted Highest Wicket Taker for every match.</p>
+    </div>
+
+    <div class="about-card animate-in animate-delay-4">
+      <div class="icon">🗄️</div>
+      <h3>Database</h3>
+      <p>MySQL database with 788 unique players, 15 teams, 59 venues, and 1193 historical matches spanning IPL seasons 2008 to 2026.</p>
+    </div>
+
+    <div class="about-card animate-in">
+      <div class="icon">⚡</div>
+      <h3>Tech Stack</h3>
+      <p>Python · Flask · Scikit-Learn · XGBoost · LightGBM · MySQL · Pandas · NumPy · HTML/CSS/JavaScript</p>
+    </div>
+
+  </div>
+
+  <!-- Feature table -->
+  <div class="card animate-in" style="margin-top:2rem;">
+    <div class="step-label">
+      <div class="step-num">⚙</div>
+      <div class="step-title">Model Features</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
+        <thead>
+          <tr style="background:var(--sky-blue);">
+            <th style="text-align:left;padding:0.75rem;color:var(--navy);font-weight:700;border-bottom:1.5px solid var(--light-gray);">Feature</th>
+            <th style="text-align:left;padding:0.75rem;color:var(--navy);font-weight:700;border-bottom:1.5px solid var(--light-gray);">Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in [
+            ('Team IDs', 'Numeric team identifiers for both teams'),
+            ('Win Rates', 'Historical overall win percentages'),
+            ('Recent Form', 'Wins in last 5 matches per team'),
+            ('Head-to-Head', 'Win rate in direct matchups between the two teams'),
+            ('Venue Features', 'Pitch type, avg score, spin/pace support, boundary size'),
+            ('Toss', 'Toss winner and bat/bowl decision'),
+            ('Squad Batting Strength', 'Sum of batting ratings of all 12 selected players'),
+            ('Squad Bowling Strength', 'Sum of bowling ratings of all 12 selected players'),
+            ('Squad Fielding Strength', 'Sum of fielding ratings of all 12 selected players'),
+          ] %}
+          <tr style="border-bottom:1px solid var(--light-gray);{% if loop.index is odd %}background:var(--alice-blue);{% else %}background:var(--white);{% endif %}">
+            <td style="padding:0.65rem 0.75rem;font-weight:700;color:var(--navy);">{{ row[0] }}</td>
+            <td style="padding:0.65rem 0.75rem;color:var(--dark-gray);">{{ row[1] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:2rem;">
+    <a href="/" class="btn-back">← Start Predicting</a>
+  </div>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

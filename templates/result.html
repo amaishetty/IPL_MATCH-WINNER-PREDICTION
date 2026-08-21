@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IPL Match Prediction Report — Analytics</title>
+  <meta name="description" content="Full IPL match analytics report: winner probability, player of the match, top run scorer, top wicket taker, venue conditions, and team strength comparison."/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="nav-brand">🏏 IPL Analytics</div>
+  <div class="nav-links">
+    <a href="/">Predict</a>
+    <a href="/about">About</a>
+  </div>
+</nav>
+
+<div class="container result-page">
+
+  {% if error %}
+  <!-- ── Error ───────────────────────────────── -->
+  <div class="error-card animate-in">
+    <div class="error-icon">❌</div>
+    <h2>Something went wrong</h2>
+    <p class="error-msg">{{ error }}</p>
+    <a href="/" class="btn-back">← Try Again</a>
+  </div>
+
+  {% else %}
+
+  <!-- ── Report Header ──────────────────────── -->
+  <div class="result-header animate-in">
+    <h1>⚡ IPL Match Analytics Report</h1>
+    <div class="result-matchup">
+      {{ team1.short_name }}
+      <span style="color:var(--text-muted);font-size:0.55em;"> vs </span>
+      {{ team2.short_name }}
+    </div>
+    <div class="result-meta">
+      🏟️ {{ venue_name }}{% if venue_city %} · {{ venue_city }}{% endif %}&nbsp;&nbsp;·&nbsp;&nbsp;
+      ⏱️ {{ match_duration_label }}&nbsp;&nbsp;·&nbsp;&nbsp;
+      🪙 {{ toss_winner }} chose to {{ toss_decision }}&nbsp;&nbsp;·&nbsp;&nbsp;
+      🤖 {{ model_name }}
+    </div>
+  </div>
+
+  <!-- ── Winner Card ────────────────────────── -->
+  <div class="winner-card animate-in animate-delay-1">
+    <div class="winner-label">🏆 Predicted Winner</div>
+    <div class="winner-name">{{ winner.team_name }}</div>
+    <div class="badge-confidence badge-{{ confidence | lower }}">
+      {{ confidence }} Confidence
+    </div>
+  </div>
+
+  <!-- ── Win Probability ────────────────────── -->
+  <div class="prob-card animate-in animate-delay-2">
+    <h3>Win Probability</h3>
+
+    <div class="prob-teams">
+      <div>
+        <div class="prob-team-name">{{ team1.team_name }}</div>
+        <div class="prob-team-pct" style="color:var(--gold)">{{ p_team1 }}%</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="prob-team-name">{{ team2.team_name }}</div>
+        <div class="prob-team-pct" style="color:var(--navy)">{{ p_team2 }}%</div>
+      </div>
+    </div>
+
+    <div class="prob-bar-track">
+      <div class="prob-fill-t1" id="fillT1" style="width:0%"></div>
+      <div class="prob-fill-t2" id="fillT2" style="width:0%"></div>
+    </div>
+
+    <!-- Match Details -->
+    <div class="match-details-grid">
+      <div class="detail-chip">
+        <div class="d-key">🏟️ Venue</div>
+        <div class="d-val">{{ venue_name }}</div>
+      </div>
+      <div class="detail-chip">
+        <div class="d-key">⏱️ Format</div>
+        <div class="d-val">{{ match_duration_label }}</div>
+      </div>
+      <div class="detail-chip">
+        <div class="d-key">🪙 Toss</div>
+        <div class="d-val">{{ toss_winner }} · {{ toss_decision }}</div>
+      </div>
+      <div class="detail-chip">
+        <div class="d-key">🤖 Model</div>
+        <div class="d-val">{{ model_name }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Key Statistics Panel ─────────────────── -->
+  <div class="key-stats-panel animate-in animate-delay-2" style="margin-bottom:1.5rem;">
+    <h3>📊 Key Prediction Factors</h3>
+    <div class="key-stats-grid">
+
+      <!-- Win Rate -->
+      <div class="key-stat-card">
+        <div class="ks-title">📈 Historical Win Rate</div>
+        <div class="ks-row">
+          <span class="ks-team" style="color:var(--gold)">{{ team1.short_name }}</span>
+          <div class="ks-bar-wrap">
+            <div class="ks-bar-t1" id="ksWR1" style="width:0%"></div>
+            <div class="ks-bar-t2" id="ksWR2" style="width:0%"></div>
+          </div>
+          <span class="ks-team" style="color:var(--navy)">{{ team2.short_name }}</span>
+        </div>
+        <div class="ks-vals">
+          <span style="color:#7a5500">{{ t1_win_rate }}%</span>
+          <span style="color:var(--navy)">{{ t2_win_rate }}%</span>
+        </div>
+      </div>
+
+      <!-- Recent Form (last 5) -->
+      <div class="key-stat-card">
+        <div class="ks-title">🔥 Recent Form (last 5 matches)</div>
+        <div class="ks-row">
+          <span class="ks-team" style="color:var(--gold)">{{ team1.short_name }}</span>
+          <div class="ks-bar-wrap">
+            <div class="ks-bar-t1" id="ksFrm1" style="width:0%"></div>
+            <div class="ks-bar-t2" id="ksFrm2" style="width:0%"></div>
+          </div>
+          <span class="ks-team" style="color:var(--navy)">{{ team2.short_name }}</span>
+        </div>
+        <div class="ks-vals">
+          <span style="color:#7a5500">{{ t1_form }}/5 wins</span>
+          <span style="color:var(--navy)">{{ t2_form }}/5 wins</span>
+        </div>
+      </div>
+
+      <!-- Head-to-Head -->
+      <div class="key-stat-card">
+        <div class="ks-title">⚔️ Head-to-Head Record</div>
+        <div class="ks-row">
+          <span class="ks-team" style="color:var(--gold)">{{ team1.short_name }}</span>
+          <div class="ks-bar-wrap">
+            <div class="ks-bar-t1" id="ksH2H1" style="width:0%"></div>
+            <div class="ks-bar-t2" id="ksH2H2" style="width:0%"></div>
+          </div>
+          <span class="ks-team" style="color:var(--navy)">{{ team2.short_name }}</span>
+        </div>
+        <div class="ks-vals">
+          <span style="color:#7a5500">{{ h2h_t1 }}% wins</span>
+          <span style="color:var(--navy)">{{ h2h_t2 }}% wins</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Venue Conditions Panel ───────────────── -->
+  <div class="venue-result-panel animate-in animate-delay-2" style="margin-bottom:1.5rem;">
+    <h3>🏟️ Venue Conditions — {{ venue_name }}</h3>
+    <div class="venue-result-grid">
+      <div class="vr-card {% if venue_pitch == 'Batting' %}vr-highlight{% endif %}">
+        <div class="vr-icon">⚾</div>
+        <div class="vr-label">Pitch Type</div>
+        <div class="vr-val">{{ venue_pitch or 'Balanced' }}</div>
+      </div>
+      <div class="vr-card">
+        <div class="vr-icon">🏏</div>
+        <div class="vr-label">Avg Score</div>
+        <div class="vr-val">{{ venue_avgscore }} runs</div>
+      </div>
+      <div class="vr-card {% if venue_spin == 'High' %}vr-highlight{% endif %}">
+        <div class="vr-icon">🌀</div>
+        <div class="vr-label">Spin Support</div>
+        <div class="vr-val">{{ venue_spin or 'Medium' }}</div>
+      </div>
+      <div class="vr-card {% if venue_pace == 'High' %}vr-highlight{% endif %}">
+        <div class="vr-icon">⚡</div>
+        <div class="vr-label">Pace Support</div>
+        <div class="vr-val">{{ venue_pace or 'Medium' }}</div>
+      </div>
+      <div class="vr-card {% if venue_boundary == 'Small' %}vr-highlight{% endif %}">
+        <div class="vr-icon">🎯</div>
+        <div class="vr-label">Boundary Size</div>
+        <div class="vr-val">{{ venue_boundary or 'Medium' }}</div>
+      </div>
+    </div>
+
+    <!-- Venue Insight -->
+    <div class="venue-insight-box" id="venueInsightBox">
+      {% set pitch_msg = '' %}
+      {% if venue_pitch == 'Batting' %}
+        {% set pitch_msg = '🏏 Batting-friendly surface — batters likely to dominate. Expect high scores.' %}
+      {% elif venue_pitch == 'Spin' %}
+        {% set pitch_msg = '🌀 Spin-friendly surface — spinners will be a key weapon. Bowling first may be advantageous.' %}
+      {% elif venue_pitch == 'Pace' %}
+        {% set pitch_msg = '⚡ Pace-friendly surface — new ball bowlers will get assistance. Top-order early wickets are likely.' %}
+      {% else %}
+        {% set pitch_msg = '⚖️ Balanced surface — both batting and bowling conditions are neutral.' %}
+      {% endif %}
+      <span class="venue-insight-text">{{ pitch_msg }}</span>
+      {% if venue_spin == 'High' and venue_pace == 'High' %}
+        <span class="venue-insight-text"> 🎯 Both pace and spin get assistance — all-rounders are valuable picks.</span>
+      {% elif venue_spin == 'High' %}
+        <span class="venue-insight-text"> 🌀 High spin support: teams with quality spinners have an edge.</span>
+      {% elif venue_pace == 'High' %}
+        <span class="venue-insight-text"> ⚡ High pace support: teams with express pacers have an edge.</span>
+      {% endif %}
+      {% if venue_boundary == 'Small' %}
+        <span class="venue-insight-text"> 🏟️ Small boundary: expect more sixes and high run rates.</span>
+      {% elif venue_boundary == 'Large' %}
+        <span class="venue-insight-text"> 🏟️ Large boundary: sixes will be harder to hit, bowlers gain advantage.</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── Feature Weights Used ──────────────────── -->
+  <div class="weights-result-panel animate-in animate-delay-2" style="margin-bottom:1.5rem;">
+    <h3>🎛️ Feature Weights Applied</h3>
+    <div class="weights-chips">
+      <span class="wchip">🏏 Batting: {{ w_batting }}/10</span>
+      <span class="wchip">🎳 Bowling: {{ w_bowling }}/10</span>
+      <span class="wchip">📈 Form: {{ w_form }}/10</span>
+      <span class="wchip">🏟️ Venue: {{ w_venue }}/10</span>
+      <span class="wchip">🪙 Toss: {{ w_toss }}/10</span>
+    </div>
+  </div>
+
+  <!-- ── Predicted Team Scores ──────────────── -->
+  {% if team1_score and team2_score %}
+  <div class="score-predict-card animate-in animate-delay-2" style="margin-bottom:1.5rem;">
+    <h3>🏏 Predicted Team Scores — {{ match_duration_label }}</h3>
+    <div class="score-predict-grid">
+
+      <!-- Team 1 -->
+      <div class="score-team-block" style="border-left: 3px solid var(--gold); padding-left: 1rem;">
+        <div class="score-team-name">{{ team1.team_name }}</div>
+        <div class="score-runs" style="color:var(--gold)">
+          {{ team1_score }}<span class="score-unit"> runs</span>
+        </div>
+        <div class="score-label">Expected Total</div>
+        <div class="score-range">Range: {{ (team1_score - 15) | int }}–{{ (team1_score + 20) | int }}</div>
+      </div>
+
+      <div class="score-vs">VS</div>
+
+      <!-- Team 2 -->
+      <div class="score-team-block" style="border-left: 3px solid var(--navy); padding-left: 1rem;">
+        <div class="score-team-name">{{ team2.team_name }}</div>
+        <div class="score-runs" style="color:var(--navy)">
+          {{ team2_score }}<span class="score-unit"> runs</span>
+        </div>
+        <div class="score-label">Expected Total</div>
+        <div class="score-range">Range: {{ (team2_score - 15) | int }}–{{ (team2_score + 20) | int }}</div>
+      </div>
+
+    </div>
+    <div class="score-disclaimer">
+      ⚡ Based on batting averages &amp; strike rates of selected XI.
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ── Player Insights ────────────────────── -->
+  <div class="insights-grid animate-in animate-delay-3">
+
+    <!-- Player of the Match -->
+    <div class="insight-card">
+      <span class="insight-icon">🌟</span>
+      <div class="insight-label">Player of the Match</div>
+      {% if potm %}
+        <div class="insight-name">{{ potm.player_name }}</div>
+        <div class="insight-stat-label">{{ potm.ipl_role }}</div>
+        <div class="insight-stat" style="margin-top:0.5rem;">
+          {{ potm.batting_rating | round(1) }}
+          <span style="font-size:0.6em;color:var(--text-muted)"> Rating</span>
+        </div>
+      {% else %}
+        <div class="insight-name" style="color:var(--text-dim)">N/A</div>
+      {% endif %}
+    </div>
+
+    <!-- Top Run Scorer -->
+    <div class="insight-card">
+      <span class="insight-icon">🏏</span>
+      <div class="insight-label">Highest Run Scorer</div>
+      {% if top_scorer %}
+        <div class="insight-name">{{ top_scorer.player_name }}</div>
+        <div class="insight-stat-label">
+          Avg {{ top_scorer.average | round(1) }} · SR {{ top_scorer.strike_rate | round(1) }}
+        </div>
+        <div class="insight-stat" style="margin-top:0.5rem;">
+          ~{{ top_scorer.expected_runs | int }}
+          <span style="font-size:0.6em;color:var(--text-muted)"> runs</span>
+        </div>
+      {% else %}
+        <div class="insight-name" style="color:var(--text-dim)">N/A</div>
+      {% endif %}
+    </div>
+
+    <!-- Top Wicket Taker -->
+    <div class="insight-card">
+      <span class="insight-icon">🎳</span>
+      <div class="insight-label">Highest Wicket Taker</div>
+      {% if top_bowler %}
+        <div class="insight-name">{{ top_bowler.player_name }}</div>
+        <div class="insight-stat-label">
+          Eco {{ top_bowler.economy | round(2) }} · {{ top_bowler.wickets }} wkts total
+        </div>
+        <div class="insight-stat" style="margin-top:0.5rem;">
+          ~{{ top_bowler.expected_wickets | int }}
+          <span style="font-size:0.6em;color:var(--text-muted)"> wickets</span>
+        </div>
+      {% else %}
+        <div class="insight-name" style="color:var(--text-dim)">N/A</div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- ── Team Strength Comparison ──────────── -->
+  {% if squad1_str and squad2_str %}
+  <div class="squad-breakdown animate-in animate-delay-4">
+
+    <!-- Team 1 Strength -->
+    <div class="squad-summary-card" style="border-top: 3px solid var(--gold);">
+      <h4>{{ team1.team_name }} — Strength Analysis</h4>
+      <div class="strength-bars">
+        <div class="strength-row">
+          <span class="s-label">Batting</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad1_str.batting / 1.2, 100] | min | round }}%"></div>
+          </div>
+          <span class="s-val">{{ squad1_str.batting | round(1) }}</span>
+        </div>
+        <div class="strength-row">
+          <span class="s-label">Bowling</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad1_str.bowling / 1.2, 100] | min | round }}%; background: linear-gradient(90deg, var(--navy), #2E5090)"></div>
+          </div>
+          <span class="s-val">{{ squad1_str.bowling | round(1) }}</span>
+        </div>
+        <div class="strength-row">
+          <span class="s-label">Fielding</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad1_str.fielding / 1.2, 100] | min | round }}%; background: linear-gradient(90deg, var(--light-green), #66bb6a)"></div>
+          </div>
+          <span class="s-val">{{ squad1_str.fielding | round(1) }}</span>
+        </div>
+      </div>
+
+      {% if squad1 %}
+      <!-- Head to Head comparison bars -->
+      <div style="margin-top:1.5rem;">
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.85rem;">
+          ⚔️ Head-to-Head Strength
+        </div>
+        <div class="h2h-compare-grid">
+          <!-- Batting -->
+          {% set bat_total = squad1_str.batting + squad2_str.batting %}
+          {% set bat_t1_pct = (squad1_str.batting / bat_total * 100) | round if bat_total > 0 else 50 %}
+          <div class="h2h-row">
+            <span class="h2h-label">Batting</span>
+            <div class="h2h-bar-wrap">
+              <div class="h2h-bar-t1" id="h2hBat1" style="width:0%"></div>
+              <div class="h2h-bar-t2" id="h2hBat2" style="width:0%"></div>
+            </div>
+            <div class="h2h-vals">
+              <span class="h2h-val" style="color:#7a5500">{{ squad1_str.batting | round(0) | int }}</span>
+              <span class="h2h-val" style="color:var(--navy)">{{ squad2_str.batting | round(0) | int }}</span>
+            </div>
+          </div>
+          <!-- Bowling -->
+          {% set bowl_total = squad1_str.bowling + squad2_str.bowling %}
+          <div class="h2h-row">
+            <span class="h2h-label">Bowling</span>
+            <div class="h2h-bar-wrap">
+              <div class="h2h-bar-t1" id="h2hBowl1" style="width:0%"></div>
+              <div class="h2h-bar-t2" id="h2hBowl2" style="width:0%"></div>
+            </div>
+            <div class="h2h-vals">
+              <span class="h2h-val" style="color:#7a5500">{{ squad1_str.bowling | round(0) | int }}</span>
+              <span class="h2h-val" style="color:var(--navy)">{{ squad2_str.bowling | round(0) | int }}</span>
+            </div>
+          </div>
+          <!-- Fielding -->
+          {% set fld_total = squad1_str.fielding + squad2_str.fielding %}
+          <div class="h2h-row">
+            <span class="h2h-label">Fielding</span>
+            <div class="h2h-bar-wrap">
+              <div class="h2h-bar-t1" id="h2hFld1" style="width:0%"></div>
+              <div class="h2h-bar-t2" id="h2hFld2" style="width:0%"></div>
+            </div>
+            <div class="h2h-vals">
+              <span class="h2h-val" style="color:#7a5500">{{ squad1_str.fielding | round(0) | int }}</span>
+              <span class="h2h-val" style="color:var(--navy)">{{ squad2_str.fielding | round(0) | int }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div style="display:flex;gap:1.5rem;margin-top:0.85rem;font-size:0.72rem;font-weight:600;">
+          <span style="color:#7a5500">■ {{ team1.short_name }}</span>
+          <span style="color:var(--navy)">■ {{ team2.short_name }}</span>
+        </div>
+      </div>
+
+      <!-- Playing XI Table -->
+      <div style="margin-top:1.25rem;">
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.6rem;">
+          Playing XI
+        </div>
+        <table class="xi-result-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Player</th>
+              <th>Role</th>
+              <th style="text-align:right;">SR</th>
+              <th style="text-align:right;">Bat ⭐</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in squad1 %}
+            <tr>
+              <td style="color:var(--text-muted);width:24px;">{{ loop.index }}</td>
+              <td>{{ p.player_name }}</td>
+              <td>
+                <span class="pc-role-badge
+                  {% if 'wicket' in (p.ipl_role or '') | lower %}role-tag-wk
+                  {% elif p.ipl_role == 'Batting Allrounder' %}role-tag-ar
+                  {% elif 'bowling allrounder' in (p.ipl_role or '') | lower %}role-tag-bowl-ar
+                  {% elif p.ipl_role == 'Fast Bowler' %}role-tag-fast
+                  {% elif p.ipl_role == 'Spinner' %}role-tag-spin
+                  {% elif p.ipl_role == 'Batter' %}role-tag-bat
+                  {% else %}role-tag-other{% endif %}">
+                  {{ p.ipl_role or p.role or '—' }}
+                </span>
+              </td>
+              <td style="text-align:right;">{{ p.strike_rate | round(1) if p.strike_rate else '—' }}</td>
+              <td style="text-align:right;color:#7a5500;font-weight:700;">{{ p.batting_rating | round(1) if p.batting_rating else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Team 2 Strength -->
+    <div class="squad-summary-card" style="border-top: 3px solid var(--navy);">
+      <h4>{{ team2.team_name }} — Strength Analysis</h4>
+      <div class="strength-bars">
+        <div class="strength-row">
+          <span class="s-label">Batting</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad2_str.batting / 1.2, 100] | min | round }}%"></div>
+          </div>
+          <span class="s-val">{{ squad2_str.batting | round(1) }}</span>
+        </div>
+        <div class="strength-row">
+          <span class="s-label">Bowling</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad2_str.bowling / 1.2, 100] | min | round }}%; background: linear-gradient(90deg, var(--navy), #2E5090)"></div>
+          </div>
+          <span class="s-val">{{ squad2_str.bowling | round(1) }}</span>
+        </div>
+        <div class="strength-row">
+          <span class="s-label">Fielding</span>
+          <div class="strength-bar-bg">
+            <div class="strength-bar-fill"
+                 style="width:{{ [squad2_str.fielding / 1.2, 100] | min | round }}%; background: linear-gradient(90deg, var(--light-green), #66bb6a)"></div>
+          </div>
+          <span class="s-val">{{ squad2_str.fielding | round(1) }}</span>
+        </div>
+      </div>
+
+      {% if squad2 %}
+      <!-- Placeholder for alignment -->
+      <div style="margin-top:1.5rem;">
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.85rem;">
+          ⚔️ Head-to-Head Strength
+        </div>
+        <div style="font-size:0.78rem;color:var(--text-muted);padding:0.5rem 0;">
+          See ← Team 1 panel for comparison bars
+        </div>
+      </div>
+
+      <!-- Playing XI Table -->
+      <div style="margin-top:1.25rem;">
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:0.6rem;">
+          Playing XI
+        </div>
+        <table class="xi-result-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Player</th>
+              <th>Role</th>
+              <th style="text-align:right;">SR</th>
+              <th style="text-align:right;">Bat ⭐</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in squad2 %}
+            <tr>
+              <td style="color:var(--text-muted);width:24px;">{{ loop.index }}</td>
+              <td>{{ p.player_name }}</td>
+              <td>
+                <span class="pc-role-badge
+                  {% if 'wicket' in (p.ipl_role or '') | lower %}role-tag-wk
+                  {% elif p.ipl_role == 'Batting Allrounder' %}role-tag-ar
+                  {% elif 'bowling allrounder' in (p.ipl_role or '') | lower %}role-tag-bowl-ar
+                  {% elif p.ipl_role == 'Fast Bowler' %}role-tag-fast
+                  {% elif p.ipl_role == 'Spinner' %}role-tag-spin
+                  {% elif p.ipl_role == 'Batter' %}role-tag-bat
+                  {% else %}role-tag-other{% endif %}">
+                  {{ p.ipl_role or p.role or '—' }}
+                </span>
+              </td>
+              <td style="text-align:right;">{{ p.strike_rate | round(1) if p.strike_rate else '—' }}</td>
+              <td style="text-align:right;color:#7a5500;font-weight:700;">{{ p.batting_rating | round(1) if p.batting_rating else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+  {% endif %}
+
+  <!-- ── Action Buttons ─────────────────────── -->
+  <div style="display:flex;justify-content:center;gap:1rem;flex-wrap:wrap;margin-top:1rem;">
+    <a href="/" class="btn-back" id="newPredBtn">← New Prediction</a>
+    <button class="btn-pdf" onclick="exportPDF()" id="exportPdfBtn">
+      📄 Export PDF Report
+    </button>
+  </div>
+
+  {% endif %}
+
+</div><!-- /container -->
+
+<script>
+  /* Animate probability bars + H2H bars + KS bars after load */
+  window.addEventListener('DOMContentLoaded', () => {
+
+    // Win probability bars
+    const t1 = document.getElementById('fillT1');
+    const t2 = document.getElementById('fillT2');
+    if (t1 && t2) {
+      setTimeout(() => {
+        t1.style.width = '{{ p_team1 }}%';
+        t2.style.width = '{{ p_team2 }}%';
+      }, 300);
+    }
+
+    // Key statistics bars
+    function setBar(id1, id2, v1, v2) {
+      const total = v1 + v2;
+      const pct   = total > 0 ? (v1 / total * 100) : 50;
+      const e1    = document.getElementById(id1);
+      const e2    = document.getElementById(id2);
+      if (e1) e1.style.width = pct.toFixed(1) + '%';
+      if (e2) e2.style.width = (100 - pct).toFixed(1) + '%';
+    }
+
+    setTimeout(() => {
+      setBar('ksWR1',  'ksWR2',  {{ t1_win_rate }}, {{ t2_win_rate }});
+      setBar('ksFrm1', 'ksFrm2', Math.max({{ t1_form }}, 0.1), Math.max({{ t2_form }}, 0.1));
+      setBar('ksH2H1', 'ksH2H2', {{ h2h_t1 }}, {{ h2h_t2 }});
+    }, 400);
+
+    // Head-to-head bars
+    {% if squad1_str and squad2_str %}
+    const bat_total  = {{ squad1_str.batting  + squad2_str.batting  }};
+    const bowl_total = {{ squad1_str.bowling  + squad2_str.bowling  }};
+    const fld_total  = {{ squad1_str.fielding + squad2_str.fielding }};
+
+    function setH2H(id1, id2, v1, total) {
+      const pct = total > 0 ? (v1 / total * 100) : 50;
+      const el1 = document.getElementById(id1);
+      const el2 = document.getElementById(id2);
+      if (el1) el1.style.width = pct.toFixed(1) + '%';
+      if (el2) el2.style.width = (100 - pct).toFixed(1) + '%';
+    }
+
+    setTimeout(() => {
+      setH2H('h2hBat1',  'h2hBat2',  {{ squad1_str.batting  }}, bat_total);
+      setH2H('h2hBowl1', 'h2hBowl2', {{ squad1_str.bowling  }}, bowl_total);
+      setH2H('h2hFld1',  'h2hFld2',  {{ squad1_str.fielding }}, fld_total);
+    }, 400);
+    {% endif %}
+
+    // Animate .animate-in elements
+    const io = new IntersectionObserver(
+      entries => entries.forEach(en => {
+        if (en.isIntersecting) {
+          en.target.style.opacity   = '1';
+          en.target.style.transform = 'translateY(0)';
+        }
+      }),
+      { threshold: 0.07 }
+    );
+    document.querySelectorAll('.animate-in').forEach(el => {
+      el.style.opacity    = '0';
+      el.style.transform  = 'translateY(18px)';
+      el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+      io.observe(el);
+    });
+  });
+
+  /* PDF export via browser print */
+  function exportPDF() {
+    window.print();
+  }
+</script>
+</body>
+</html>

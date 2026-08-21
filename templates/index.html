@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>IPL Winner Prediction — Advanced Squad System</title>
+  <meta name="description" content="Predict IPL match winners using squad-level player statistics, ML-powered analysis, venue conditions, and real-time team strength computation."/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Analysing Match…</div>
+</div>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="nav-brand">🏏 IPL Predictor</div>
+  <div class="nav-links">
+    <a href="/" class="active">Predict</a>
+    <a href="/about">About</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<div class="hero">
+  <h1>IPL Winner Prediction</h1>
+</div>
+
+<div class="container">
+
+  {% if not model_ready %}
+  <div class="alert alert-warning">
+    ⚠️ No trained model found. Run <code>python models/train_model.py</code> first.
+  </div>
+  {% endif %}
+
+  <form action="/predict" method="POST" id="predictForm" onsubmit="handleSubmit(event)">
+    <input type="hidden" name="season" value="{{ default_season }}">
+
+    <!-- ═══════════════════════════════════════
+         STEP 1 — Team Selection
+    ════════════════════════════════════════ -->
+    <div class="card animate-in section-gap">
+      <div class="step-label">
+        <div class="step-num">1</div>
+        <div class="step-title">Select Teams</div>
+      </div>
+      <div class="form-grid-2">
+
+        <!-- Team 1 -->
+        <div class="form-group">
+          <label for="team1">🔵 Team 1</label>
+          <select name="team1" id="team1" required onchange="onTeamChange(1)">
+            <option value="">Choose Team 1</option>
+            {% for t in teams %}
+            <option value="{{ t.team_id }}" data-short="{{ t.short_name }}">
+              {{ t.team_name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Team 2 -->
+        <div class="form-group">
+          <label for="team2">🟣 Team 2</label>
+          <select name="team2" id="team2" required onchange="onTeamChange(2)">
+            <option value="">Choose Team 2</option>
+            {% for t in teams %}
+            <option value="{{ t.team_id }}" data-short="{{ t.short_name }}">
+              {{ t.team_name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         STEP 2 — Squad Selection
+    ════════════════════════════════════════ -->
+    <div id="squadSection" class="animate-in animate-delay-1 section-gap" style="display:none;">
+      <div class="step-label" style="margin-bottom:0.75rem;">
+        <div class="step-num">2</div>
+        <div class="step-title">Select Playing XI</div>
+        <span style="margin-left:auto;font-size:0.78rem;color:var(--text-muted);background:rgba(165,214,167,0.18);border:1px solid rgba(165,214,167,0.4);padding:0.25rem 0.75rem;border-radius:999px;">
+          🏏 Pick any 11 · All roles welcome
+        </span>
+      </div>
+
+      <div class="squads-wrapper">
+
+        <!-- Team 1 Squad -->
+        <div class="squad-panel team1" id="squad1Panel">
+          <div class="squad-header">
+            <div class="team-badge t1" id="badge1">T1</div>
+            <div>
+              <div class="squad-title" id="squadTitle1">Team 1 Playing XI</div>
+              <div class="squad-subtitle" id="squadSub1">Select a team to load players</div>
+            </div>
+            <div style="margin-left:auto;">
+              <span class="player-count" id="count1">0 / 11</span>
+            </div>
+          </div>
+
+          <button type="button" class="squad-select-btn" id="selectBtn1"
+                  onclick="openSquadModal(1)" style="display:none;">
+            <span class="ssb-icon">🏏</span>
+            <span class="ssb-label">Select Players</span>
+            <span class="ssb-arrow">→</span>
+          </button>
+
+          <div id="squad1Roles">
+            <div class="xi-empty-hint">
+              <span class="xi-empty-icon">←</span>
+              <span>Select Team 1 above to get started</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team 2 Squad -->
+        <div class="squad-panel team2" id="squad2Panel">
+          <div class="squad-header">
+            <div class="team-badge t2" id="badge2">T2</div>
+            <div>
+              <div class="squad-title" id="squadTitle2">Team 2 Playing XI</div>
+              <div class="squad-subtitle" id="squadSub2">Select a team to load players</div>
+            </div>
+            <div style="margin-left:auto;">
+              <span class="player-count" id="count2">0 / 11</span>
+            </div>
+          </div>
+
+          <button type="button" class="squad-select-btn" id="selectBtn2"
+                  onclick="openSquadModal(2)" style="display:none;">
+            <span class="ssb-icon">🏏</span>
+            <span class="ssb-label">Select Players</span>
+            <span class="ssb-arrow">→</span>
+          </button>
+
+          <div id="squad2Roles">
+            <div class="xi-empty-hint">
+              <span class="xi-empty-icon">←</span>
+              <span>Select Team 2 above to get started</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         STEP 3 — Match Settings
+    ════════════════════════════════════════ -->
+    <div class="card animate-in animate-delay-2 section-gap">
+      <div class="step-label">
+        <div class="step-num">3</div>
+        <div class="step-title">Match Settings</div>
+      </div>
+
+      <div class="settings-grid">
+
+        <!-- Venue -->
+        <div class="form-group">
+          <label for="venue">🏟️ Venue</label>
+          <select name="venue" id="venue" required onchange="onVenueChange(this)">
+            <option value="">Select Venue</option>
+            {% for v in venues %}
+            <option value="{{ v.venue_id }}"
+                    data-pitch="{{ v.pitch_type }}"
+                    data-avgscore="{{ v.avg_score }}"
+                    data-spin="{{ v.spin_support }}"
+                    data-pace="{{ v.pace_support }}"
+                    data-boundary="{{ v.boundary_size }}"
+                    data-city="{{ v.city }}">
+              {{ v.venue_name }}{% if v.city %} — {{ v.city }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Hidden: default T20 format -->
+        <input type="hidden" name="match_duration" value="T20">
+
+        <div class="form-group">
+          <label for="toss_winner">🪙 Toss Winner</label>
+          <select name="toss_winner" id="toss_winner" required>
+            <option value="">Select Winner</option>
+          </select>
+        </div>
+
+        <!-- Toss Decision -->
+        <div class="form-group">
+          <label for="toss_decision">🏏 Toss Decision</label>
+          <select name="toss_decision" id="toss_decision" required>
+            <option value="">Decision</option>
+            <option value="Bat">Bat First</option>
+            <option value="Bowl">Bowl First</option>
+          </select>
+        </div>
+
+      </div>
+    </div><!-- /card Step 3 -->
+
+    <!-- ═══════════════════════════════════════
+         VENUE FEATURE PANEL — standalone section
+         (appears below the settings card when a venue is picked)
+    ════════════════════════════════════════ -->
+    <div id="venueInfoPanel" class="venue-info-panel section-gap" style="display:none;">
+
+      <!-- Header row -->
+      <div class="venue-info-header">
+        <span class="venue-info-icon">🏟️</span>
+        <div>
+          <div class="venue-info-title" id="venueInfoTitle">Venue Conditions</div>
+          <div class="venue-info-city"  id="venueInfoCity"></div>
+        </div>
+        <div class="venue-info-badge" id="venuePitchBadge">—</div>
+      </div>
+
+      <!-- Feature cards row -->
+      <div class="venue-features-grid">
+        <div class="venue-feature-card" id="vfAvgScore">
+          <div class="vf-icon">🏏</div>
+          <div class="vf-label">Avg Score</div>
+          <div class="vf-value" id="vfAvgScoreVal">—</div>
+          <div class="vf-sub">runs per innings</div>
+        </div>
+        <div class="venue-feature-card" id="vfSpin">
+          <div class="vf-icon">🌀</div>
+          <div class="vf-label">Spin Support</div>
+          <div class="vf-value" id="vfSpinVal">—</div>
+          <div class="vf-sub">conditions for spinners</div>
+        </div>
+        <div class="venue-feature-card" id="vfPace">
+          <div class="vf-icon">⚡</div>
+          <div class="vf-label">Pace Support</div>
+          <div class="vf-value" id="vfPaceVal">—</div>
+          <div class="vf-sub">conditions for fast bowlers</div>
+        </div>
+        <div class="venue-feature-card" id="vfBoundary">
+          <div class="vf-icon">🎯</div>
+          <div class="vf-label">Boundary Size</div>
+          <div class="vf-value" id="vfBoundaryVal">—</div>
+          <div class="vf-sub">impact on sixes &amp; fours</div>
+        </div>
+      </div>
+
+      <!-- Advice / insight box -->
+      <div id="venueAdviceBox" class="venue-advice-box" style="display:none;"></div>
+
+      <!-- Feature weight sliders -->
+      <div class="venue-weights-section">
+        <div class="venue-weights-title">
+          🎛️ Feature Influence on Prediction
+          <span class="weights-hint">Adjust how much each factor influences the result</span>
+        </div>
+        <div class="venue-weights-grid">
+          <div class="weight-row">
+            <label class="weight-label">🏏 Squad Batting</label>
+            <input type="range" name="w_batting" id="w_batting"
+                   min="0" max="10" value="7" step="1"
+                   class="weight-slider"
+                   oninput="updateWeightDisplay('batting', this.value)">
+            <span class="weight-val" id="wv_batting">7</span>
+          </div>
+          <div class="weight-row">
+            <label class="weight-label">🎳 Squad Bowling</label>
+            <input type="range" name="w_bowling" id="w_bowling"
+                   min="0" max="10" value="7" step="1"
+                   class="weight-slider"
+                   oninput="updateWeightDisplay('bowling', this.value)">
+            <span class="weight-val" id="wv_bowling">7</span>
+          </div>
+          <div class="weight-row">
+            <label class="weight-label">📈 Win Rate / Form</label>
+            <input type="range" name="w_form" id="w_form"
+                   min="0" max="10" value="6" step="1"
+                   class="weight-slider"
+                   oninput="updateWeightDisplay('form', this.value)">
+            <span class="weight-val" id="wv_form">6</span>
+          </div>
+          <div class="weight-row">
+            <label class="weight-label">🏟️ Venue Conditions</label>
+            <input type="range" name="w_venue" id="w_venue"
+                   min="0" max="10" value="5" step="1"
+                   class="weight-slider"
+                   oninput="updateWeightDisplay('venue', this.value)">
+            <span class="weight-val" id="wv_venue">5</span>
+          </div>
+          <div class="weight-row">
+            <label class="weight-label">🪙 Toss Advantage</label>
+            <input type="range" name="w_toss" id="w_toss"
+                   min="0" max="10" value="3" step="1"
+                   class="weight-slider"
+                   oninput="updateWeightDisplay('toss', this.value)">
+            <span class="weight-val" id="wv_toss">3</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /venueInfoPanel -->
+
+    <!-- ═══════════════════════════════════════
+         PREDICT BUTTON
+    ════════════════════════════════════════ -->
+    <div class="btn-predict-wrap animate-in animate-delay-3">
+      <button type="submit" class="btn-predict"
+        id="predictBtn"
+        {% if not model_ready %}disabled{% endif %}>
+        <div class="pulse-ring"></div>
+        <span class="btn-icon">🔮</span>
+        <span>Predict Winner</span>
+      </button>
+    </div>
+
+  </form>
+
+</div><!-- /container -->
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
